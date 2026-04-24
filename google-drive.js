@@ -10,7 +10,7 @@ const GOOGLE_CONFIG = {
     CLIENT_ID: '736950376547-5e6ot6i5menbqag1ucbb0p9p2maj5e10.apps.googleusercontent.com',
     
     // API Key (obtener en Google Cloud Console)
-    API_KEY: 'TU_API_KEY_AQUI',
+    API_KEY: 'AIzaSyBd0s8g2t3bSMpOmUjfVgwEp2YataXvJjc',
     
     // Alcances de permisos necesarios
     SCOPES: 'https://www.googleapis.com/auth/drive.file',
