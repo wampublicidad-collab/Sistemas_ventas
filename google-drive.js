@@ -7,7 +7,7 @@
 // IMPORTANTE: Reemplaza estos valores con tus credenciales de Google Cloud Console
 const GOOGLE_CONFIG = {
     // ID de cliente OAuth 2.0 (obtener en Google Cloud Console)
-    CLIENT_ID: 'TU_CLIENT_ID_AQUI.apps.googleusercontent.com',
+    CLIENT_ID: '736950376547-5e6ot6i5menbqag1ucbb0p9p2maj5e10.apps.googleusercontent.com',
     
     // API Key (obtener en Google Cloud Console)
     API_KEY: 'TU_API_KEY_AQUI',
