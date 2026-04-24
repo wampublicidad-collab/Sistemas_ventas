@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Ventas e Inventario</title>
+    
+    <!-- Estilos -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Librer&iacute;as externas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+    <!-- Contenedor de notificaciones Toast -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <div class="container">
+        <!-- Header principal -->
+        <div class="header">
+            <h1>&#128202; Sistema de Ventas e Inventario</h1>
+            <p>Gesti&oacute;n completa con Excel, Google Drive, Tickets y C&oacute;digos de Barras</p>
+            <div class="google-drive-status" id="drive-status">
+                <div class="sync-indicator" id="sync-indicator"></div>
+                <span id="drive-status-text">No conectado</span>
+            </div>
+        </div>
+
+        <!-- Vista de Configuraci&oacute;n Inicial -->
+        <div id="setup" class="view active">
+            <div class="setup-container">
+                <h2 style="color: #333; margin-bottom: 20px;">&#128640; Bienvenido al Sistema de Ventas</h2>
+                
+                <!-- Secci&oacute;n de Google Drive -->
+                <div class="google-drive-section">
+                    <div class="google-drive-info">
+                        <div class="google-drive-icon">&#9729;</div>
+                        <div style="flex: 1; text-align: left;">
+                            <h3 style="color: #333; margin-bottom: 5px;">Google Drive Cloud Sync</h3>
+                            <p style="color: #666; font-size: 14px;">Sincroniza tu inventario autom&aacute;ticamente en la nube</p>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary btn-large" id="btn-connect-drive" style="width: 100%;">
+                        &#9729; Conectar con Google Drive
+                    </button>
+                    <p style="color: #666; margin-top: 10px; font-size: 14px;">
+                        Al conectar, tus datos se sincronizar&aacute;n autom&aacute;ticamente con Google Drive
+                    </p>
+                </div>
+                
+                <div class="alert alert-info">
+                    <strong>&#128221; Instrucciones:</strong><br>
+                    Carga tu archivo Excel con el inventario o descarga la plantilla para empezar.<br>
+                    El archivo debe tener las columnas: <strong>C&oacute;digo, Nombre, Precio, Stock, Categor&iacute;a</strong>
+                </div>
+
+                <div class="action-buttons" style="justify-content: center; margin: 30px 0;">
+                    <button class="btn btn-success btn-large" id="btn-descargar-plantilla">
+                        &#128229; Descargar Plantilla Excel
+                    </button>
+                </div>
+
+                <div class="file-upload-area" id="dropzone">
+                    <h3 style="color: #667eea; margin-bottom: 20px;">
+                        &#128193; Arrastra tu archivo Excel aqu&iacute;
+                    </h3>
+                    <p style="color: #666; margin-bottom: 20px;">o haz clic para seleccionar</p>
+                    <input type="file" id="archivo-excel-inicial" accept=".xlsx,.xls" style="display: none;">
+                    <button class="btn btn-primary btn-large">Seleccionar Archivo Excel</button>
+                </div>
+
+                <p style="color: #666; margin-top: 20px;">
+                    Tambi&eacute;n puedes trabajar sin archivo Excel (se guardar&aacute; en el navegador)
+                </p>
+                <button class="btn btn-secondary" id="btn-continuar-sin-excel">
+                    Continuar sin Excel
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabs de navegaci&oacute;n -->
+        <div class="tabs" id="main-tabs" style="display: none;">
+            <button class="tab-btn active" id="btn-ventas">&#128241; Nueva Venta</button>
+            <button class="tab-btn" id="btn-inventario">&#128230; Inventario</button>
+            <button class="tab-btn" id="btn-reportes">&#128202; Reportes</button>
+            <button class="tab-btn" id="btn-categorias">&#127991; Categor&iacute;as</button>
+        </div>
+
+        <!-- Contenido principal -->
+        <div class="content" id="main-content" style="display: none;">
+            
+            <!-- ==================== VISTA DE VENTAS ==================== -->
+            <div id="ventas" class="view active">
+                <div class="ventas-layout">
+                    <!-- Columna izquierda: Productos -->
+                    <div>
+                        <h2 style="margin-bottom: 20px;">Productos Disponibles</h2>
+                        <input type="text" id="buscar-producto" placeholder="&#128269; Buscar producto por nombre o c&oacute;digo...">
+                        
+                        <!-- Filtro de categor&iacute;as -->
+                        <div class="categoria-filter" id="filtro-categorias-ventas"></div>
+                        
+                        <!-- Grid de productos -->
+                        <div id="lista-productos" class="productos-grid"></div>
+                    </div>
+                    
+                    <!-- Columna derecha: Carrito -->
+                    <div>
+                        <h2 style="margin-bottom: 20px;">Carrito de Venta</h2>
+                        <div id="carrito" class="carrito-container"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== VISTA DE INVENTARIO ==================== -->
+            <div id="inventario" class="view">
+                <div class="action-buttons">
+                    <button class="btn btn-success" id="btn-guardar-excel">
+                        &#128190; Guardar Excel Local
+                    </button>
+                    <button class="btn btn-info" id="btn-sync-drive" disabled>
+                        &#9729; Sincronizar Drive
+                    </button>
+                    <button class="btn btn-primary" id="btn-agregar-producto">
+                        &#10133; Agregar Producto
+                    </button>
+                    <button class="btn btn-info" id="btn-cargar-nuevo-excel">
+                        &#128193; Cargar Excel
+                    </button>
+                    <button class="btn btn-secondary" id="btn-imprimir-codigos">
+                        &#127991; Imprimir C&oacute;digos
+                    </button>
+                    <input type="file" id="nuevo-excel-file" accept=".xlsx,.xls" style="display: none;">
+                </div>
+                
+                <!-- Tabla de inventario (se genera din&aacute;micamente) -->
+                <div id="tabla-inventario"></div>
+            </div>
+
+            <!-- ==================== VISTA DE REPORTES ==================== -->
+            <div id="reportes" class="view">
+                <div class="action-buttons">
+                    <button class="btn btn-success" id="btn-exportar-reportes">
+                        &#128202; Exportar Reportes a Excel
+                    </button>
+                </div>
+
+                <!-- Filtros -->
+                <div class="filtros-container">
+                    <h3 style="margin-bottom: 15px;">&#128269; Filtros de B&uacute;squeda</h3>
+                    <div class="filtros-grid">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Fecha Inicio</label>
+                            <input type="date" id="fecha-inicio">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Fecha Fin</label>
+                            <input type="date" id="fecha-fin">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Categor&iacute;a</label>
+                            <select id="filtro-categoria-reportes">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>M&eacute;todo de Pago</label>
+                            <select id="filtro-metodo-pago">
+                                <option value="">Todos</option>
+                                <option value="efectivo">💵 Efectivo</option>
+                                <option value="transferencia">🏦 Transferencia</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>&nbsp;</label>
+                            <button class="btn btn-primary" id="btn-aplicar-filtros" style="width: 100%;">
+                                Aplicar Filtros
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Estad&iacute;sticas generales -->
+                <div class="stats-grid" id="estadisticas"></div>
+                
+                <!-- Tablas de reportes -->
+                <h2 style="margin: 30px 0 20px 0;">&#128197; Ventas por D&iacute;a</h2>
+                <div id="tabla-ventas-dia"></div>
+                
+                <h2 style="margin: 30px 0 20px 0;">&#128230; Ventas por Categor&iacute;a</h2>
+                <div id="tabla-ventas-categoria"></div>
+
+		<h2 style="margin: 30px 0 20px 0;">&#128179; Ventas por M&eacute;todo de Pago</h2>
+		<div id="tabla-ventas-metodo"></div>
+                
+                <h2 style="margin: 30px 0 20px 0;">&#128220; Historial de Ventas</h2>
+                <div id="historial-ventas"></div>
+            </div>
+
+            <!-- ==================== VISTA DE CATEGOR&Iacute;AS ==================== -->
+            <div id="categorias" class="view">
+                <div class="action-buttons">
+                    <button class="btn btn-primary" id="btn-agregar-categoria">
+                        &#10133; Agregar Categor&iacute;a
+                    </button>
+                </div>
+                
+                <!-- Estad&iacute;sticas por categor&iacute;a -->
+                <div class="stats-grid" id="stats-categorias"></div>
+                
+                <!-- Tabla de productos por categor&iacute;a -->
+                <h2 style="margin: 30px 0 20px 0;">&#128202; Productos por Categor&iacute;a</h2>
+                <div id="tabla-categorias"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODALES ==================== -->
+    
+    <!-- Modal: Agregar/Editar Producto -->
+    <div id="modal-producto" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" id="btn-close-modal">&times;</button>
+            <div class="modal-header">
+                <h2 id="modal-producto-titulo">&#10133; Agregar Producto</h2>
+            </div>
+            <div id="form-producto">
+                <input type="hidden" id="producto-id">
+                
+                <div class="form-group">
+                    <label>C&oacute;digo del Producto</label>
+                    <input type="text" id="producto-codigo" placeholder="Ej: LAP001" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Nombre del Producto</label>
+                    <input type="text" id="producto-nombre" placeholder="Ej: Laptop HP" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Categor&iacute;a</label>
+                    <select id="producto-categoria" required>
+                        <option value="">Seleccionar categor&iacute;a</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Precio</label>
+                    <input type="number" id="producto-precio" placeholder="0.00" step="0.01" min="0" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Stock</label>
+                    <input type="number" id="producto-stock" placeholder="0" min="0" required>
+                </div>
+
+                <div class="modal-buttons">
+                    <button type="button" class="btn btn-success" id="btn-guardar-producto">
+                        &#128190; Guardar
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="btn-cancelar-modal">
+                        &#10060; Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Agregar Categor&iacute;a -->
+    <div id="modal-categoria" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" id="btn-close-modal-cat">&times;</button>
+            <div class="modal-header">
+                <h2>&#127991; Agregar Categor&iacute;a</h2>
+            </div>
+            <div id="form-categoria">
+                <div class="form-group">
+                    <label>Nombre de la Categor&iacute;a</label>
+                    <input type="text" id="categoria-nombre" placeholder="Ej: Electr&oacute;nicos" required>
+                </div>
+
+                <div class="modal-buttons">
+                    <button type="button" class="btn btn-success" id="btn-guardar-categoria">
+                        &#128190; Guardar
+                    </button>
+                    <button type="button" class="btn btn-secondary" id="btn-cancelar-modal-cat">
+                        &#10060; Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Ticket de Venta -->
+    <div id="modal-ticket" class="modal">
+        <div class="modal-content">
+            <button class="modal-close" id="btn-close-ticket">&times;</button>
+            <div id="ticket-content"></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn btn-success" id="btn-imprimir-ticket">
+                    &#128424; Imprimir Ticket
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: C&oacute;digos de Barras MEJORADO CON SELECCI&Oacute;N -->
+    <div id="modal-codigos" class="modal">
+        <div class="modal-content" style="max-width: 900px;">
+            <button class="modal-close" id="btn-close-codigos">&times;</button>
+            <div class="modal-header">
+                <h2>&#127991; C&oacute;digos de Barras - Selecciona los que quieres imprimir</h2>
+            </div>
+            
+            <!-- NUEVO: Controles de selecci&oacute;n -->
+            <div style="background: #f0f4ff; padding: 15px; border-radius: 10px; margin-bottom: 20px;">
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <button class="btn btn-info btn-small" id="btn-seleccionar-todos">
+                        &#9989; Seleccionar Todos
+                    </button>
+                    <button class="btn btn-secondary btn-small" id="btn-deseleccionar-todos">
+                        &#10060; Deseleccionar Todos
+                    </button>
+                    <span id="contador-seleccionados" style="font-weight: bold; color: #667eea; font-size: 16px;">
+                        0 productos seleccionados
+                    </span>
+                </div>
+                <p style="color: #666; margin-top: 10px; font-size: 14px;">
+                    &#128161; Haz clic en cada producto para seleccionarlo/deseleccionarlo
+                </p>
+            </div>
+            
+            <!-- Grid de c&oacute;digos -->
+            <div id="codigos-content" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 20px;"></div>
+            
+            <div style="text-align: center; margin-top: 20px;">
+                <button class="btn btn-success btn-large" id="btn-imprimir-codigos-barras">
+                    &#128424; Imprimir Seleccionados
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SCRIPTS ==================== -->
+    <!-- Orden de carga: utils &rarr; google-drive &rarr; app -->
+    <script src="utils.js"></script>
+    <script src="google-drive.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
